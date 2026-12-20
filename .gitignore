@@ -1,0 +1,4 @@
+.DS_Store
+watch/build/
+watch/*.xcodeproj/xcuserdata/
+watch/*.xcodeproj/project.xcworkspace/xcuserdata/

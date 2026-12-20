@@ -1,0 +1,32 @@
+# Apple Watch 単体で動くポモドーロタイマー（ストアには出さない・自分の Watch に直接入れる）
+# 作り方: xcodegen generate --spec project.yml → Pomodoro.xcodeproj ができる
+# 署名のチーム（DEVELOPMENT_TEAM）は、Xcode に Apple ID を足した後に入れる
+name: Pomodoro
+options:
+  bundleIdPrefix: net.churaweb
+  deploymentTarget:
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Pomodoro:
+    type: application
+    platform: watchOS
+    sources:
+      - Pomodoro
+    info:
+      path: Pomodoro/Info.plist
+      properties:
+        CFBundleDisplayName: ポモドーロ
+        WKApplication: true
+        WKWatchOnly: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.churaweb.pomodoro.watch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "4"
+        INFOPLIST_KEY_CFBundleDisplayName: ポモドーロ
