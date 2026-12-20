@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja" data-mode="work">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ポモドーロタイマー</title>
+<meta name="claude:search" content="ポモドーロ・テクニック用のタイマーアプリ。ワークと休憩を1セットとして決めた回数くり返し、最後に長い休憩を入れる流れを自動で進める。濃紺と水色の画面に大きな白い数字のカウントダウン、セットの流れを表す帯、残り3秒の合図音、今日の記録、ワーク・休憩・セット数・長い休憩を数字で決める設定がある。Macのアプリとして入れると終了の通知とメニューバーの残り時間が使える。Pomodoro timer, focus timer.">
+<meta name="theme-color" content="#1B2A5B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ポモドーロ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["notifications","menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--navy:#1B2A5B;--blue:#3098CE;--coral:#E8695E;--green:#7FB98E;
+--paper:light-dark(#F2F2F2,#0b1226);--card:light-dark(#fff,#141d38);--pi:light-dark(#1B2A5B,#f1f4fb);--pl:light-dark(rgba(27,42,91,.14),rgba(255,255,255,.14));
+--bg:#1B2A5B;--ink:#fff;--acc:#3098CE;--track:rgba(255,255,255,.16);--btn:#fff;--btnInk:#1B2A5B;--soft:rgba(255,255,255,.1);--line:rgba(255,255,255,.28)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=short]{--bg:light-dark(#E3F1F9,#0f1b36);--ink:light-dark(#1B2A5B,#fff);--acc:#3098CE;--track:light-dark(rgba(27,42,91,.12),rgba(255,255,255,.14));--btn:light-dark(#1B2A5B,#3098CE);--btnInk:#fff;--soft:light-dark(rgba(27,42,91,.07),rgba(255,255,255,.08));--line:light-dark(rgba(27,42,91,.25),rgba(255,255,255,.28))}
+:root[data-mode=long]{--bg:light-dark(#E6F2E9,#0e2119);--ink:light-dark(#1B2A5B,#fff);--acc:light-dark(#5E9E6F,#7FB98E);--track:light-dark(rgba(27,42,91,.12),rgba(255,255,255,.14));--btn:light-dark(#1B2A5B,#7FB98E);--btnInk:light-dark(#fff,#0e2119);--soft:light-dark(rgba(27,42,91,.07),rgba(255,255,255,.08));--line:light-dark(rgba(27,42,91,.25),rgba(255,255,255,.28))}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--paper);color:var(--pi);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{background:#fff;color:#1B2A5B;display:flex;align-items:center;gap:12px;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:10px;app-region:drag}
+header img{height:46px;width:auto;display:block}
+header h1{font-size:17px;line-height:1.05;margin:0;font-weight:900;padding-left:12px;border-left:2px solid #E2E6EF}
+header .r{margin-left:auto;display:flex;align-items:center;gap:10px;app-region:no-drag}
+#hdr{font-weight:900;font-size:15px;white-space:nowrap}
+#inst{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #3098CE;background:#fff;color:#1B2A5B;font-weight:800;font-size:14px}
+.mac header{padding-top:34px}
+.clock{background:var(--bg);color:var(--ink);text-align:center;padding-top:clamp(18px,4vw,40px);padding-bottom:clamp(22px,4vw,44px);transition:background-color .5s}
+.clock>*{max-width:760px;margin-inline:auto}
+.tabs{display:inline-flex;gap:4px;background:var(--soft);padding:5px;border-radius:999px;max-width:100%}
+.tabs button{border:0;background:none;font-weight:700;font-size:15px;padding:0 clamp(10px,3vw,18px);min-height:44px;border-radius:999px;white-space:nowrap}
+.tabs small{font-size:12px;opacity:.75;margin-left:4px}
+.tabs [aria-selected=true]{background:var(--btn);color:var(--btnInk)}
+.time{font-family:Archivo,"Noto Sans JP",sans-serif;font-weight:800;font-stretch:84%;font-size:clamp(104px,29vw,280px);line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:clamp(18px,4vw,36px) 0 clamp(14px,3vw,24px);transition:color .3s}
+.time.warn{color:var(--coral)}
+.bar{height:14px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px}
+.run .bar i{background:repeating-linear-gradient(-45deg,var(--acc) 0 10px,color-mix(in srgb,var(--acc) 80%,#fff) 10px 20px)}
+.st{margin:14px 0 0;font-weight:900;font-size:18px}
+.flow{display:flex;align-items:center;gap:3px;height:22px;margin-top:14px}
+.flow i{flex:var(--w) 1 0;min-width:6px;height:100%;border-radius:6px;background:var(--track)}
+.flow i.b{height:50%}
+.flow i.d{background:var(--acc)}
+.flow i.c{background:transparent;box-shadow:inset 0 0 0 3px var(--ink)}
+.plan{display:flex;justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:12px auto 0;font-weight:700;font-size:15px}
+.plan button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:none;font-weight:800;font-size:14px}
+.ctl{display:flex;justify-content:center;align-items:flex-start;gap:clamp(22px,7vw,48px);margin:clamp(22px,4vw,34px) auto}
+.ctl div{display:grid;justify-items:center;gap:6px;font-size:13px;font-weight:700}
+.rd{width:62px;height:62px;border-radius:50%;border:2.5px solid var(--line);background:none;display:grid;place-items:center;margin-top:17px}
+.go{width:clamp(96px,24vw,112px);height:clamp(96px,24vw,112px);border-radius:50%;border:0;background:var(--btn);color:var(--btnInk);display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.go:active{transform:scale(.97)}
+.ctl svg{width:26px;height:26px}.go svg{width:44px;height:44px}
+#task{width:100%;min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--soft);padding:0 16px;font-size:16px;font-weight:700}
+#task::placeholder{color:inherit;opacity:.55}
+.keys{font-size:13px;opacity:.7;margin:12px auto 0}
+@media(max-width:700px){.keys{display:none}}
+.lower{padding-top:clamp(20px,4vw,40px);padding-bottom:max(40px,env(safe-area-inset-bottom,0px))}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;max-width:1100px;margin-inline:auto}
+.panel{background:var(--card);border-radius:20px;padding:clamp(18px,3vw,26px);box-shadow:0 1px 0 var(--pl)}
+h2{font-size:22px;line-height:1.1;margin:0 0 6px;font-weight:900;padding-bottom:10px;border-bottom:2px solid var(--blue)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--pl);min-height:60px;font-weight:700}
+.row:first-child{border-top:0}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:12px;border:2px solid var(--blue);background:none;color:var(--blue);font:800 22px/1 Archivo,sans-serif}
+.step input{width:3.4em;min-height:44px;text-align:center;font:800 20px Archivo,sans-serif;border:2px solid var(--pl);border-radius:10px;background:none;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.step em{font-style:normal;min-width:2.6em;font-size:14px}
+.cyc{margin:8px 0 14px;font-size:15px}
+.cyc b{color:var(--blue);font-size:18px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.presets button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--pl);background:none;font-weight:700;font-family:Archivo,"Noto Sans JP",sans-serif}
+.presets button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.sw{appearance:none;-webkit-appearance:none;margin:0;flex:none;width:54px;height:32px;border-radius:99px;background:var(--pl);position:relative}
+.sw::before{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw:checked{background:var(--blue)}.sw:checked::before{transform:translateX(22px)}
+label.row{cursor:pointer}
+.sum{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:10px}
+.big{font:800 clamp(60px,11vw,92px)/1 Archivo,sans-serif;font-stretch:84%;color:var(--coral)}
+.sum span{font-weight:700}
+.marks{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 4px;min-height:28px}
+.marks i{width:24px;height:24px;border-radius:50%;background:var(--blue);box-shadow:inset 0 0 0 5px light-dark(#cfe7f4,#24406b)}
+.empty{opacity:.75;margin:4px 0}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto 44px;align-items:center;gap:10px;border-top:1px solid var(--pl);min-height:48px}
+li b{font-family:Archivo,sans-serif;font-variant-numeric:tabular-nums}
+li span{overflow-wrap:anywhere}
+.x{width:44px;height:44px;border:0;background:none;font-size:22px;opacity:.5}
+.x:hover{opacity:1}
+.ghost{margin-top:12px;min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--pl);background:none;font-weight:700}
+.note{font-size:13px;opacity:.75;margin:14px 0 0}
+#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translate(-50%,170%);background:#1B2A5B;color:#fff;border-radius:16px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;font-weight:700;transition:transform .25s;max-width:calc(100% - 32px);z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast.on{transform:translate(-50%,0)}
+#toast button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #3098CE;background:none;font-weight:800}
+@media(max-width:420px){header h1{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="pad"><img src="logo.png" alt="ちゅらweb"><h1>ポモドーロタイマー</h1><div class="r"><span id="hdr">今日 0セット</span><button id="inst" hidden>Macアプリにする</button></div></header>
+
+<main class="clock pad" id="clock">
+  <div class="tabs" role="tablist" aria-label="モード">
+    <button role="tab" data-m="work" id="t-work">ワーク</button>
+    <button role="tab" data-m="short" id="t-short">休憩</button>
+    <button role="tab" data-m="long" id="t-long">長い休憩</button>
+  </div>
+  <div class="time" id="time" aria-live="off">18:00</div>
+  <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+  <p class="st" id="stat">1セット目 / 6・ワーク</p>
+  <div class="flow" id="flow" aria-hidden="true"></div>
+  <p class="plan"><span id="plan">ワーク18分＋休憩2分 × 6セット → 長い休憩15分</span><button id="edit">時間を変える</button></p>
+  <div class="ctl">
+    <div><button class="rd" id="reset" aria-label="リセット"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>リセット</div>
+    <div><button class="go" id="go" aria-label="スタート"><svg viewBox="0 0 24 24" id="goi"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button><span id="gol">スタート</span></div>
+    <div><button class="rd" id="skip" aria-label="スキップ"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16.5 5h2.8v14h-2.8z" fill="currentColor"/></svg></button>スキップ</div>
+  </div>
+  <input id="task" type="text" maxlength="60" placeholder="いま集中すること（例：記事の構成を作る）" autocomplete="off" aria-label="いま集中すること">
+  <p class="keys">Space スタート／一時停止　R リセット　S スキップ　1・2・3 切り替え</p>
+</main>
+
+<div class="lower pad">
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-set">
+      <h2 id="h-set">時間の設定</h2>
+      <div id="steps"></div>
+      <p class="cyc" id="cyc"></p>
+      <div class="presets" id="presets"></div>
+      <label class="row" for="autoB">休憩を自動で始める<input class="sw" type="checkbox" id="autoB"></label>
+      <label class="row" for="autoW">休憩の後のワークを自動で始める<input class="sw" type="checkbox" id="autoW"></label>
+      <label class="row" for="snd">終わりの音<input class="sw" type="checkbox" id="snd"></label>
+      <label class="row" for="tick">残り3秒の合図音<input class="sw" type="checkbox" id="tick"></label>
+      <p class="note" id="appnote" hidden>Macアプリとして入れると、終わったときの通知とメニューバーの残り時間が使えます。</p>
+    </section>
+    <section class="panel" aria-labelledby="h-today">
+      <h2 id="h-today">今日の記録</h2>
+      <div class="sum"><div class="big" id="cnt">0</div><span id="mins">セット・ワーク 0分</span></div>
+      <div class="marks" id="marks"></div>
+      <ul id="list"></ul>
+      <button class="ghost" id="clear">今日の記録を消す</button>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="undo">元に戻す</button></div>
+
+<script>
+{
+const K='pomo.v1',$=i=>document.getElementById(i);
+const NM={work:'ワーク',short:'休憩',long:'長い休憩'};
+const MY={work:18,short:2,every:6,long:15};
+const D={v:2,mode:'work',run:false,end:0,left:1080,done:0,task:'',set:Object.assign({autoB:true,autoW:true,snd:true,tick:true},MY),log:{day:'',items:[]}};
+const PRE=[[18,2,6,15],[25,5,4,15],[50,10,2,30]];
+const STEPS=[['work','ワーク','分',1,180],['short','休憩','分',1,60],['every','セット数','セット',1,12],['long','長い休憩','分',1,90]];
+const fm=m=>m>=60?Math.floor(m/60)+'時間'+(m%60?m%60+'分':''):m+'分';
+let S,ac,last=-1,undoS=null,tt,dk=null,trayOn=false,lastTray='';
+
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const total=m=>S.set[m]*60;
+const remain=()=>S.run?Math.max(0,(S.end-Date.now())/1000):S.left;
+
+function load(d){
+  let x=d&&d.mode?d:null;
+  if(!x)try{x=JSON.parse(localStorage.getItem(K))}catch(e){}
+  S=Object.assign(JSON.parse(JSON.stringify(D)),x||{});
+  S.set=Object.assign({},D.set,S.set);
+  if(S.v!==2){S.v=2;Object.assign(S.set,MY,{autoW:true});S.run=false;S.mode='work';S.done=0;S.left=S.set.work*60}
+  if(!S.log||S.log.day!==today())S.log={day:today(),items:[]};
+}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+
+function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function tone(f,dur,at=0,vol=.22){
+  if(!ac)return;
+  try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;
+  o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}
+}
+function notify(body){if(dk&&dk.notification)dk.notification.show({body}).catch(()=>{})}
+function askPerms(){
+  if(!dk||!dk.permissions)return;
+  dk.permissions.state().then(st=>{const need=['notifications','menu-bar'].filter(n=>st[n]==='prompt');return need.length?dk.permissions.request(need):st}).then(st=>{trayOn=st['menu-bar']==='granted';lastTray='';draw()}).catch(()=>{});
+}
+
+function snap(msg){undoS=JSON.stringify(S);$('tmsg').textContent=msg;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),5000)}
+
+function start(){audio();if(S.left<=0)S.left=total(S.mode);S.end=Date.now()+S.left*1000;S.run=true;last=Math.ceil(S.left);save();draw()}
+function pause(){S.left=remain();S.run=false;save();draw()}
+function setMode(m){S.mode=m;S.run=false;S.left=total(m);save();draw()}
+function finish(){
+  const m=S.mode;S.run=false;
+  if(S.set.snd){tone(880,.2);tone(880,.2,.28);tone(1320,.6,.56)}
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+  if(S.log.day!==today())S.log={day:today(),items:[]};
+  if(m==='work'){S.done++;S.log.items.unshift({at:hm(new Date()),task:S.task.trim(),min:S.set.work})}
+  S.mode=m==='work'?(S.done%S.set.every===0?'long':'short'):'work';
+  if(m==='long')S.done=0;
+  S.left=total(S.mode);
+  notify(m==='work'?'ワーク終了。'+NM[S.mode]+' '+S.set[S.mode]+'分に入ります':m==='long'?'長い休憩が終わりました。次のワークへ':'休憩終了。次のワーク '+S.set.work+'分');
+  if(S.mode==='work'?S.set.autoW:S.set.autoB)start();else{save();draw()}
+  drawLog();
+}
+
+function loop(){
+  const r=remain(),s=Math.ceil(r);
+  if(S.run&&s!==last){if(S.set.tick&&s>=1&&s<=3&&last>s)tone(660,.12);last=s}
+  if(S.run&&r<=0){finish();return}
+  draw();
+}
+
+function draw(){
+  const r=remain(),s=Math.ceil(r),t=pad(Math.floor(s/60))+':'+pad(s%60),e=S.set.every;
+  document.documentElement.dataset.mode=S.mode;
+  $('clock').classList.toggle('run',S.run);
+  $('time').textContent=t;
+  $('time').classList.toggle('warn',S.run&&s<=10);
+  document.title=S.run?t+' '+NM[S.mode]:'ポモドーロタイマー';
+  $('fill').style.width=Math.min(100,(1-r/total(S.mode))*100)+'%';
+  for(const m in NM){$('t-'+m).setAttribute('aria-selected',S.mode===m);$('t-'+m).innerHTML=NM[m]+'<small>'+S.set[m]+'分</small>'}
+  const k=S.done%e,cur=S.mode==='work'?k*2:S.mode==='long'?e*2-1:Math.max(0,k*2-1);
+  let fl='';for(let i=0;i<e;i++){const b=i<e-1?'short':'long';fl+='<i style="--w:'+S.set.work+'" class="'+(i*2<cur?'d':i*2===cur?'c':'')+'"></i><i style="--w:'+S.set[b]+'" class="b '+(i*2+1<cur?'d':i*2+1===cur?'c':'')+'"></i>'}
+  $('flow').innerHTML=fl;
+  const set=S.mode==='long'?e:S.mode==='work'?k+1:Math.max(1,k);
+  $('stat').textContent=S.mode==='long'?'長い休憩（'+e+'セット完了）':set+'セット目 / '+e+'・'+NM[S.mode];
+  $('plan').textContent='ワーク'+S.set.work+'分＋休憩'+S.set.short+'分 × '+e+'セット → 長い休憩'+S.set.long+'分';
+  const full=!S.run&&Math.abs(S.left-total(S.mode))<.5;
+  $('gol').textContent=S.run?'一時停止':full?'スタート':'再開';
+  $('go').setAttribute('aria-label',$('gol').textContent);
+  $('goi').innerHTML=S.run?'<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>':'<path d="M8 5v14l11-7z" fill="currentColor"/>';
+  if(trayOn&&dk&&dk.tray){const tl=(S.run?'▶ ':'⏸ ')+t+' '+NM[S.mode];if(tl!==lastTray){lastTray=tl;dk.tray.set({title:tl,toolTip:'ポモドーロタイマー',click:()=>dk.window.show().catch(()=>{})}).catch(()=>{trayOn=false})}}
+}
+
+function drawLog(){
+  if(S.log.day!==today()){S.log={day:today(),items:[]};save()}
+  const it=S.log.items,n=it.length,mins=it.reduce((a,b)=>a+(b.min|0),0);
+  $('cnt').textContent=n;$('hdr').textContent='今日 '+n+'セット';
+  $('mins').textContent='セット・ワーク '+fm(mins);
+  $('marks').innerHTML=n?'<i></i>'.repeat(Math.min(n,48)):'<p class="empty">まだ0セットです。ワークを1本終えると丸が1つ増えます。</p>';
+  $('list').innerHTML=it.map((x,i)=>'<li><b>'+esc(x.at)+'</b><span>'+(esc(x.task)||'（内容なし）')+'</span><span>'+(x.min|0)+'分</span><button class="x" data-i="'+i+'" aria-label="この記録を消す">×</button></li>').join('');
+  $('clear').hidden=!n;
+}
+
+function drawSet(){
+  const s=S.set;
+  $('presets').innerHTML=PRE.map((p,i)=>'<button data-p="'+i+'" class="'+(p[0]===s.work&&p[1]===s.short&&p[2]===s.every&&p[3]===s.long?'on':'')+'">'+p[0]+'分＋'+p[1]+'分 ×'+p[2]+'</button>').join('');
+  $('steps').innerHTML=STEPS.map(([k,l,u,a,b])=>'<div class="row">'+l+'<div class="step"><button data-k="'+k+'" data-d="-1" aria-label="'+l+'を減らす">−</button><input id="in-'+k+'" data-k="'+k+'" type="number" inputmode="numeric" min="'+a+'" max="'+b+'" value="'+s[k]+'" aria-label="'+l+'"><button data-k="'+k+'" data-d="1" aria-label="'+l+'を増やす">＋</button><em>'+u+'</em></div></div>').join('');
+  $('cyc').innerHTML='1周 <b>'+fm(s.work*s.every+s.short*(s.every-1)+s.long)+'</b>（ワーク合計 '+fm(s.work*s.every)+'）。最後のセットの休憩は、長い休憩に置き換わります。';
+  for(const k of['autoB','autoW','snd','tick'])$(k).checked=!!s[k];
+}
+
+function applySet(){if(!S.run)S.left=total(S.mode);save();drawSet();draw()}
+
+function init(){
+  window.claude?.hot?.snapshot?.(()=>S);
+  $('task').value=S.task;
+  $('go').onclick=()=>{askPerms();S.run?pause():start()};
+  $('reset').onclick=()=>{snap('リセットしました');S.run=false;S.left=total(S.mode);save();draw()};
+  $('skip').onclick=()=>{snap(NM[S.mode]+'をスキップしました');setMode(S.mode==='work'?'short':'work')};
+  document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&b.dataset.m!==S.mode){snap(NM[b.dataset.m]+'に切り替えました');setMode(b.dataset.m)}};
+  $('task').oninput=e=>{S.task=e.target.value;save()};
+  $('list').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;snap('記録を1件消しました');S.log.items.splice(+b.dataset.i,1);save();drawLog()};
+  $('clear').onclick=()=>{snap('今日の記録を消しました');S.log.items=[];save();drawLog()};
+  $('presets').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRE[+b.dataset.p];Object.assign(S.set,{work:p[0],short:p[1],every:p[2],long:p[3]});applySet()};
+  const put=(k,v)=>{const st=STEPS.find(x=>x[0]===k);v=Math.round(+v);if(!isFinite(v))v=S.set[k];S.set[k]=Math.min(st[4],Math.max(st[3],v));if(k==='every')S.done%=S.set.every;applySet()};
+  $('steps').onclick=e=>{const b=e.target.closest('button[data-k]');if(b)put(b.dataset.k,S.set[b.dataset.k]+(+b.dataset.d))};
+  $('steps').onchange=e=>{const i=e.target.closest('input[data-k]');if(i)put(i.dataset.k,i.value)};
+  $('edit').onclick=()=>{$('h-set').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('in-work').focus({preventScroll:true})};
+  for(const k of['autoB','autoW','snd','tick'])$(k).onchange=e=>{S.set[k]=e.target.checked;save()};
+  $('undo').onclick=()=>{if(!undoS)return;S=JSON.parse(undoS);undoS=null;if(S.run&&S.end<Date.now()){S.run=false;S.left=total(S.mode)}save();$('task').value=S.task;drawSet();drawLog();draw();$('toast').classList.remove('on')};
+  addEventListener('keydown',e=>{
+    if(e.target.closest('input')||e.metaKey||e.ctrlKey||e.altKey)return;
+    const k=e.key.toLowerCase();
+    if(k===' '){e.preventDefault();$('go').click()}
+    else if(k==='r')$('reset').click();
+    else if(k==='s')$('skip').click();
+    else if(k==='1'||k==='2'||k==='3'){const m=['work','short','long'][+k-1];if(m!==S.mode)setMode(m)}
+  });
+  addEventListener('claude:export',e=>e.detail.setRows('#list',S.log.items.map(x=>({時刻:x.at,内容:x.task,分:x.min}))));
+  document.addEventListener('visibilitychange',loop);
+  if(S.run&&S.end<=Date.now())finish();
+  drawSet();drawLog();draw();
+  setInterval(loop,200);
+  desktopSetup();
+}
+
+async function iconUrl(){const b=await (await fetch('icon.png')).blob();return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}
+async function desktopSetup(){
+  try{
+    if(!window.claude?.use)return;
+    const d=await window.claude.use('desktop');
+    if(!d)return;
+    $('appnote').hidden=false;
+    if(d.notification&&d.window){
+      dk=d;
+      document.documentElement.classList.add('mac');
+      $('appnote').textContent='Macアプリで動いています。終わったときの通知とメニューバーの残り時間は、最初のスタートで許可を聞きます。';
+      d.window.setOptions({titleBarStyle:'hiddenInset',dragHeight:44,width:460,height:880,minWidth:360,minHeight:620}).catch(()=>{});
+      iconUrl().then(u=>d.app.dock.setIcon(u)).catch(()=>{});
+      d.permissions.state('menu-bar').then(s=>{trayOn=s==='granted';draw()}).catch(()=>{});
+      return;
+    }
+    const b=$('inst'),offer=st=>{
+      if(st==='available'){b.textContent='Macアプリにする';b.hidden=false;b.onclick=()=>d.install.request().then(offer).catch(()=>{})}
+      else if(st==='installed'&&d.install.open){b.textContent='Macアプリで開く';b.hidden=false;b.onclick=()=>d.install.open().catch(()=>{})}
+      else if(st!=='cancelled'&&st!=='opened')b.hidden=true;
+    };
+    offer(await d.install.state());
+  }catch(e){}
+}
+
+if(!window.claude&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+const boot=d=>{load(d);init()};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
