@@ -1,4 +1,9 @@
 .DS_Store
 watch/build/
+watch/*.log
 watch/*.xcodeproj/xcuserdata/
 watch/*.xcodeproj/project.xcworkspace/xcuserdata/
+watch/build-*/
+# xcodegen が作り直すもの
+watch/*.xcodeproj/
+watch/Pomodoro/Info.plist

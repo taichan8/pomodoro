@@ -59,10 +59,18 @@ struct TimerState: Codable {
 }
 
 final class NotiDelegate: NSObject, UNUserNotificationCenterDelegate {
-    // アプリを開いている間は通知を出さない（アプリ側で手首を震わせる）
+    // 画面を見ている間は、帯の通知を出さずに音と振動だけ鳴らす。
+    // 手首を下ろしている間（アプリは手前だが見ていない）は、普通の通知として鳴らす。
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([])
+        DispatchQueue.main.async {
+            if WKApplication.shared().applicationState == .active {
+                WKInterfaceDevice.current().play(.notification)
+                completionHandler([])
+            } else {
+                completionHandler([.banner, .sound])
+            }
+        }
     }
 }
 
@@ -78,15 +86,23 @@ final class Pomo: ObservableObject {
             schedule()
         }
     }
+    @Published var notiDenied = false
     private let delegate = NotiDelegate()
     private var lastSecond = -1
 
     init() {
         let ud = UserDefaults.standard
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["POMO_RESET"] != nil {
+            ud.removeObject(forKey: "state")
+            ud.removeObject(forKey: "settings")
+        }
+        #endif
         let dec = JSONDecoder()
         s = (ud.data(forKey: "state").flatMap { try? dec.decode(TimerState.self, from: $0) }) ?? TimerState()
         cfg = (ud.data(forKey: "settings").flatMap { try? dec.decode(TimerSettings.self, from: $0) }) ?? TimerSettings()
         UNUserNotificationCenter.current().delegate = delegate
+        if ud.data(forKey: "state") == nil { s.left = total(.work) }
         rollDay()
     }
 
@@ -107,7 +123,15 @@ final class Pomo: ObservableObject {
         if s.day != d { s.day = d; s.todaySets = 0; s.todayMinutes = 0 }
     }
 
-    func total(_ m: Mode) -> Double { Double(cfg.minutes(m) * 60) }
+    // 試験のときだけ「1分」を短くできる（配る版には入らない）
+    private static let minute: Double = {
+        #if DEBUG
+        if let v = ProcessInfo.processInfo.environment["POMO_MINUTE"], let d = Double(v), d > 0 { return d }
+        #endif
+        return 60
+    }()
+
+    func total(_ m: Mode) -> Double { Double(cfg.minutes(m)) * Pomo.minute }
 
     func remaining(_ now: Date) -> Double {
         guard s.running, let e = s.end else { return s.left }
@@ -179,7 +203,8 @@ final class Pomo: ObservableObject {
         lastSecond = sec
         if e <= now {
             advance(now)
-            if haptic { WKInterfaceDevice.current().play(.notification) }
+            // 音と振動は、予約済みの通知が鳴らす。通知を断られているときだけ、ここで鳴らす。
+            if haptic, notiDenied { WKInterfaceDevice.current().play(.notification) }
         }
     }
 
@@ -200,7 +225,16 @@ final class Pomo: ObservableObject {
             }
         }
         lastSecond = Int(remaining(now).rounded(.up))
+        // ここで schedule() を呼ばない。続きの通知は予約済みで、入れ直すと
+        // いま鳴るはずの通知まで消えてしまう。足し直すのは画面を開いたとき（onActive）。
+    }
+
+    // 画面を開いたとき：閉じていた間の分を進め、先の通知を足し直す
+    func onActive() {
+        tick(Date(), haptic: false)
+        rollDay()
         schedule()
+        refreshPermission()
     }
 
     private func finishSegment() -> Mode {
@@ -219,7 +253,16 @@ final class Pomo: ObservableObject {
     // MARK: 通知（アプリが閉じていても、区切りごとに手首に知らせる）
 
     private func askPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] _, _ in
+            Task { @MainActor in self?.refreshPermission() }
+        }
+    }
+
+    private func refreshPermission() {
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] st in
+            let denied = st.authorizationStatus == .denied
+            Task { @MainActor in self?.notiDenied = denied }
+        }
     }
 
     private func schedule() {

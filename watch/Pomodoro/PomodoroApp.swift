@@ -14,18 +14,32 @@ struct ContentView: View {
     @EnvironmentObject var p: Pomo
     @Environment(\.scenePhase) private var phase
 
+    @State private var page: Int = {
+        #if DEBUG
+        return Int(ProcessInfo.processInfo.environment["POMO_PAGE"] ?? "") ?? 0
+        #else
+        return 0
+        #endif
+    }()
+
     var body: some View {
-        TabView {
-            TimerPage()
+        TabView(selection: $page) {
+            TimerPage().tag(0)
                 .containerBackground(p.s.mode.ground.gradient, for: .tabView)
-            SettingsPage()
+            SettingsPage().tag(1)
                 .containerBackground(Brand.navy.gradient, for: .tabView)
-            TodayPage()
+            TodayPage().tag(2)
                 .containerBackground(Brand.navy.gradient, for: .tabView)
         }
         .tabViewStyle(.verticalPage)
+        .onAppear {
+            p.onActive()
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["POMO_START"] != nil, !p.s.running { p.start() }
+            #endif
+        }
         .onChange(of: phase) { _, ph in
-            if ph == .active { p.tick(Date(), haptic: false) }
+            if ph == .active { p.onActive() }
         }
     }
 }
@@ -42,6 +56,8 @@ struct TimerPage: View {
         TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
             let r = p.remaining(ctx.date)
             VStack(spacing: 8) {
+                GeometryReader { g in
+                let ring = min(g.size.width, g.size.height)   // 輪の直径。小さい Watch では数字も縮める
                 ZStack {
                     Circle().stroke(.white.opacity(0.18), lineWidth: 7)
                     Circle()
@@ -53,14 +69,16 @@ struct TimerPage: View {
                             .font(.system(size: 13, weight: .heavy))
                             .foregroundStyle(p.s.mode == .work ? Brand.blue : .white)
                         Text(clock(r))
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .font(.system(size: ring * 0.29, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(p.s.running && r <= 10 ? Brand.coral : .white)
-                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
                         Text(p.setLabel)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.75))
                     }
+                }
+                .frame(width: g.size.width, height: g.size.height)
                 }
                 .padding(.horizontal, 6)
 
@@ -100,6 +118,11 @@ struct SettingsPage: View {
 
     var body: some View {
         List {
+            if p.notiDenied {
+                Text("通知がオフです。画面を閉じている間に知らせるには、iPhone の Watch アプリの「通知」でポモドーロをオンにしてください")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Brand.coral)
+            }
             Section {
                 Stepper(value: $p.cfg.work, in: 1...180) { row("ワーク", "\(p.cfg.work)分") }
                 Stepper(value: $p.cfg.short, in: 1...60) { row("休憩", "\(p.cfg.short)分") }
